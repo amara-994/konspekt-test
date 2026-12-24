@@ -142,35 +142,51 @@ if "user_name" not in st.session_state:
 
 # ====================== ВИКИПЕДИЯ (текст прямо на сайте) ======================
 def get_wikipedia_summary(topic: str) -> dict:
-    """Получает краткое описание из русской Википедии"""
+    """Получает краткое описание из русской Википедии (надёжный API)"""
     try:
-        # Сначала ищем страницу
-        search_url = f"https://ru.wikipedia.org/w/api.php?action=opensearch&search={quote_plus(topic)}&limit=1&namespace=0&format=json"
-        req = urllib.request.Request(search_url, headers={"User-Agent": "KonspektApp/1.0"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        # 1. Поиск страницы
+        search_url = (
+            "https://ru.wikipedia.org/w/api.php?"
+            f"action=query&list=search&srsearch={quote_plus(topic)}"
+            "&srlimit=1&format=json&utf8=1"
+        )
+        req = urllib.request.Request(search_url, headers={"User-Agent": "KonspektApp/1.0 (study-app)"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode())
         
-        if not data[1]:
-            return {"title": None, "extract": "Ничего не найдено по этому запросу. Попробуй другую формулировку."}
+        results = data.get("query", {}).get("search", [])
+        if not results:
+            return {"title": None, "extract": "Ничего не найдено. Попробуй другую формулировку темы."}
         
-        title = data[1][0]
+        title = results[0]["title"]
         
-        # Получаем краткое содержание
-        summary_url = f"https://ru.wikipedia.org/api/rest_v1/page/summary/{quote_plus(title)}"
-        req2 = urllib.request.Request(summary_url, headers={"User-Agent": "KonspektApp/1.0"})
-        with urllib.request.urlopen(req2, timeout=8) as resp2:
+        # 2. Получаем краткий текст (введение)
+        extract_url = (
+            "https://ru.wikipedia.org/w/api.php?"
+            f"action=query&prop=extracts&exintro=1&explaintext=1"
+            f"&titles={quote_plus(title)}&format=json&utf8=1"
+        )
+        req2 = urllib.request.Request(extract_url, headers={"User-Agent": "KonspektApp/1.0 (study-app)"})
+        with urllib.request.urlopen(req2, timeout=10) as resp2:
             info = json.loads(resp2.read().decode())
         
-        extract = info.get("extract") or info.get("description") or "Описание недоступно."
-        page_url = info.get("content_urls", {}).get("desktop", {}).get("page", "")
+        pages = info.get("query", {}).get("pages", {})
+        page = next(iter(pages.values()))
+        extract = page.get("extract") or "Описание недоступно."
+        
+        # Обрезаем слишком длинный текст
+        if len(extract) > 1200:
+            extract = extract[:1200].rsplit(".", 1)[0] + "."
+        
+        page_url = f"https://ru.wikipedia.org/wiki/{quote_plus(title.replace(' ', '_'))}"
         
         return {
-            "title": info.get("title") or title,
+            "title": page.get("title") or title,
             "extract": extract,
             "url": page_url
         }
     except Exception as e:
-        return {"title": None, "extract": f"Не удалось загрузить. Ошибка: {str(e)[:80]}"}
+        return {"title": None, "extract": f"Не удалось загрузить. Ошибка: {str(e)[:100]}"}
 
 # ====================== ЛОГИКА ======================
 def local_summary(text: str, length: str) -> str:
