@@ -15,205 +15,91 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# ====================== ЦВЕТОВАЯ ГАММА ======================
-# #0F2A1D  #375534  #6B9071  #AEC3B0  #E3EED4
-
+# ====================== ЦВЕТА ======================
 def apply_theme(theme: str):
     dark = theme == "Тёмная"
     
     if dark:
-        bg = "#0F2A1D"
-        sidebar_bg = "#0F2A1D"
-        card_bg = "#375534"
-        card_border = "#6B9071"
-        text = "#E3EED4"
-        text_secondary = "#AEC3B0"
-        accent = "#AEC3B0"
-        accent_hover = "#E3EED4"
-        input_bg = "#375534"
-        header_grad = "linear-gradient(135deg, #0F2A1D, #375534)"
-        tag_bg = "#6B9071"
-        tag_text = "#E3EED4"
+        bg, sidebar_bg, card_bg, card_border = "#0F2A1D", "#0F2A1D", "#375534", "#6B9071"
+        text, text_secondary, accent = "#E3EED4", "#AEC3B0", "#AEC3B0"
+        input_bg, header_grad = "#375534", "linear-gradient(135deg, #0F2A1D, #375534)"
+        tag_bg, tag_text = "#6B9071", "#E3EED4"
+        btn_text = "#0F2A1D"
     else:
-        bg = "#E3EED4"
-        sidebar_bg = "#F5F9F0"
-        card_bg = "#FFFFFF"
-        card_border = "#AEC3B0"
-        text = "#0F2A1D"
-        text_secondary = "#375534"
-        accent = "#375534"
-        accent_hover = "#0F2A1D"
-        input_bg = "#FFFFFF"
-        header_grad = "linear-gradient(135deg, #AEC3B0, #E3EED4)"
-        tag_bg = "#AEC3B0"
-        tag_text = "#0F2A1D"
+        bg, sidebar_bg, card_bg, card_border = "#E3EED4", "#F5F9F0", "#FFFFFF", "#AEC3B0"
+        text, text_secondary, accent = "#0F2A1D", "#375534", "#375534"
+        input_bg, header_grad = "#FFFFFF", "linear-gradient(135deg, #AEC3B0, #E3EED4)"
+        tag_bg, tag_text = "#AEC3B0", "#0F2A1D"
+        btn_text = "#E3EED4"
     
     st.markdown(f"""
     <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-    
-    html, body, [class*="css"] {{
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    }}
-    
-    .stApp {{
-        background-color: {bg};
-        color: {text};
-    }}
-    
-    section[data-testid="stSidebar"] {{
-        background-color: {sidebar_bg} !important;
-        border-right: 1px solid {card_border};
-    }}
-    section[data-testid="stSidebar"] * {{
-        color: {text} !important;
-    }}
-    
-    h1, h2, h3, h4 {{
-        color: {text} !important;
-        font-weight: 700 !important;
-    }}
-    
-    p, span, label, .stMarkdown, .stMarkdown p {{
-        color: {text} !important;
-    }}
-    
+    html, body, [class*="css"] {{ font-family: 'Inter', -apple-system, sans-serif; }}
+    .stApp {{ background-color: {bg}; color: {text}; }}
+    section[data-testid="stSidebar"] {{ background-color: {sidebar_bg} !important; border-right: 1px solid {card_border}; }}
+    section[data-testid="stSidebar"] * {{ color: {text} !important; }}
+    h1, h2, h3, h4 {{ color: {text} !important; font-weight: 700 !important; }}
+    p, span, label, .stMarkdown, .stMarkdown p {{ color: {text} !important; }}
     .main-header {{
-        background: {header_grad};
-        padding: 1.4rem 1.6rem;
-        border-radius: 18px;
-        margin-bottom: 1.5rem;
-        border: 1px solid {card_border};
+        background: {header_grad}; padding: 1.4rem 1.6rem; border-radius: 18px;
+        margin-bottom: 1.5rem; border: 1px solid {card_border};
     }}
-    .main-header h1 {{
-        margin: 0;
-        font-size: 1.7rem;
-        font-weight: 700;
-        color: {text} !important;
-    }}
-    .main-header p {{
-        margin: 0.3rem 0 0 0;
-        color: {text_secondary} !important;
-        font-size: 0.95rem;
-    }}
-    
+    .main-header h1 {{ margin: 0; font-size: 1.7rem; font-weight: 700; color: {text} !important; }}
+    .main-header p {{ margin: 0.3rem 0 0 0; color: {text_secondary} !important; font-size: 0.95rem; }}
     .metric-card {{
-        background: {card_bg};
-        border: 1px solid {card_border};
-        border-radius: 16px;
-        padding: 1.2rem 1.4rem;
-        height: 100%;
+        background: {card_bg}; border: 1px solid {card_border}; border-radius: 16px;
+        padding: 1.2rem 1.4rem; height: 100%;
     }}
-    .metric-value {{
-        font-size: 1.8rem;
-        font-weight: 700;
-        color: {text};
-        margin: 0.3rem 0;
-    }}
-    .metric-label {{
-        font-size: 0.85rem;
-        color: {text_secondary};
-        font-weight: 500;
-    }}
-    
+    .metric-value {{ font-size: 1.8rem; font-weight: 700; color: {text}; margin: 0.3rem 0; }}
+    .metric-label {{ font-size: 0.85rem; color: {text_secondary}; font-weight: 500; }}
     .card {{
-        background: {card_bg};
-        border: 1px solid {card_border};
-        border-radius: 16px;
-        padding: 1.3rem;
-        margin-bottom: 1rem;
+        background: {card_bg}; border: 1px solid {card_border}; border-radius: 16px;
+        padding: 1.3rem; margin-bottom: 1rem;
     }}
-    
     .stButton > button {{
-        border-radius: 12px !important;
-        font-weight: 600 !important;
-        padding: 0.65rem 1.3rem !important;
-        min-height: 48px !important;
-        border: none !important;
-        background: {accent} !important;
-        color: {"#0F2A1D" if dark else "#E3EED4"} !important;
+        border-radius: 12px !important; font-weight: 600 !important;
+        padding: 0.65rem 1.3rem !important; min-height: 48px !important; border: none !important;
+        background: {accent} !important; color: {btn_text} !important;
     }}
-    .stButton > button[kind="primary"] {{
-        background: {accent} !important;
-        color: {"#0F2A1D" if dark else "#E3EED4"} !important;
-    }}
-    
     .stTextInput input, .stTextArea textarea, .stSelectbox > div > div {{
-        background-color: {input_bg} !important;
-        color: {text} !important;
-        border: 1px solid {card_border} !important;
-        border-radius: 12px !important;
+        background-color: {input_bg} !important; color: {text} !important;
+        border: 1px solid {card_border} !important; border-radius: 12px !important;
     }}
-    
     .category-tag {{
-        display: inline-block;
-        background: {tag_bg};
-        color: {tag_text};
-        padding: 0.25rem 0.75rem;
-        border-radius: 20px;
-        font-size: 0.78rem;
-        font-weight: 600;
-        margin-right: 0.3rem;
+        display: inline-block; background: {tag_bg}; color: {tag_text};
+        padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.78rem; font-weight: 600; margin-right: 0.3rem;
     }}
-    
     .grade-box {{
-        display: inline-block;
-        padding: 0.45rem 1.1rem;
-        border-radius: 10px;
-        font-weight: 700;
-        font-size: 1.05rem;
+        display: inline-block; padding: 0.45rem 1.1rem; border-radius: 10px; font-weight: 700; font-size: 1.05rem;
     }}
     .grade-5 {{ background: #AEC3B0; color: #0F2A1D; }}
     .grade-4 {{ background: #6B9071; color: #E3EED4; }}
     .grade-3 {{ background: #375534; color: #E3EED4; }}
     .grade-2 {{ background: #0F2A1D; color: #E3EED4; border: 1px solid #6B9071; }}
-    
+    .error-box {{
+        background: #3d1f1f; border-left: 4px solid #e57373; padding: 0.8rem 1rem;
+        border-radius: 0 10px 10px 0; margin: 0.5rem 0 1rem 0;
+    }}
+    .success-box {{
+        background: #1f3d2a; border-left: 4px solid #81c784; padding: 0.6rem 1rem;
+        border-radius: 0 10px 10px 0; margin: 0.4rem 0;
+    }}
     .search-link {{
-        display: block;
-        padding: 0.85rem 1.1rem;
-        margin: 0.45rem 0;
-        background: {card_bg};
-        border: 1px solid {card_border};
-        border-radius: 12px;
-        text-decoration: none;
-        color: {text} !important;
-        font-weight: 500;
-        transition: 0.15s;
+        display: block; padding: 0.85rem 1.1rem; margin: 0.45rem 0;
+        background: {card_bg}; border: 1px solid {card_border}; border-radius: 12px;
+        text-decoration: none; color: {text} !important; font-weight: 500;
     }}
-    .search-link:hover {{
-        border-color: {accent};
-        background: {tag_bg}33;
-    }}
-    
     .share-card {{
-        background: {card_bg};
-        border: 1px solid {card_border};
-        border-radius: 14px;
-        padding: 1rem 1.2rem;
-        margin-bottom: 0.7rem;
+        background: {card_bg}; border: 1px solid {card_border}; border-radius: 14px;
+        padding: 1rem 1.2rem; margin-bottom: 0.7rem;
     }}
-    
-    button[data-baseweb="tab"] {{
-        font-weight: 600 !important;
-    }}
-    
     @media (max-width: 768px) {{
         .main-header h1 {{ font-size: 1.4rem !important; }}
-        .stButton > button {{
-            width: 100% !important;
-            min-height: 50px !important;
-        }}
-        div[data-testid="column"] {{
-            width: 100% !important;
-            flex: 1 1 100% !important;
-            min-width: 100% !important;
-        }}
+        .stButton > button {{ width: 100% !important; min-height: 50px !important; }}
+        div[data-testid="column"] {{ width: 100% !important; flex: 1 1 100% !important; min-width: 100% !important; }}
     }}
-    
-    .block-container {{
-        padding-top: 1.2rem;
-        max-width: 1100px;
-    }}
+    .block-container {{ padding-top: 1.2rem; max-width: 1100px; }}
     </style>
     """, unsafe_allow_html=True)
 
@@ -233,7 +119,7 @@ def load_data():
         "quizzes": [],
         "exam_results": [],
         "test_results": [],
-        "shared_results": []   # общие результаты для ленты
+        "shared_results": []
     }
 
 def save_data(data):
@@ -246,14 +132,10 @@ if "theme" not in st.session_state:
     st.session_state.theme = "Тёмная"
 if "length" not in st.session_state:
     st.session_state.length = "Средний"
-if "api_key" not in st.session_state:
-    st.session_state.api_key = ""
-if "provider" not in st.session_state:
-    st.session_state.provider = "Без ИИ (бесплатно)"
 if "user_name" not in st.session_state:
     st.session_state.user_name = ""
 
-# ====================== ЛОГИКА БЕЗ ИИ ======================
+# ====================== ЛОГИКА ======================
 def local_summary(text: str, length: str) -> str:
     text = re.sub(r'\s+', ' ', text).strip()
     sentences = re.split(r'(?<=[.!?])\s+', text)
@@ -281,11 +163,10 @@ def local_summary(text: str, length: str) -> str:
     if conclusion and conclusion != intro:
         result += "### Вывод\n" + conclusion + "\n"
     
-    result += "\n---\n*Создано без ИИ. Можно редактировать.*"
+    result += "\n---\n*Создано без ИИ.*"
     return result
 
 def local_quiz(text: str, num: int = 6) -> list:
-    """Улучшенные вопросы без ИИ"""
     sentences = re.split(r'(?<=[.!?])\s+', text)
     sentences = [s.strip() for s in sentences if 45 < len(s.strip()) < 200]
     
@@ -294,37 +175,35 @@ def local_quiz(text: str, num: int = 6) -> list:
             "question": "Мало текста для теста. Добавь больше материала.",
             "options": ["Понятно"],
             "correct": 0,
-            "explanation": ""
+            "explanation": "Добавь более длинный текст.",
+            "review": "Весь материал"
         }]
     
     random.shuffle(sentences)
     quiz = []
     
     for sent in sentences[:num]:
-        # Тип 1: Верно ли утверждение
         quiz.append({
             "question": f"Верно ли это утверждение?\n\n«{sent}»",
             "options": ["Да, верно", "Нет, неверно", "Частично верно", "Затрудняюсь ответить"],
             "correct": 0,
-            "explanation": "Утверждение взято из материала. Проверь по конспекту."
+            "explanation": "Это утверждение взято напрямую из материала.",
+            "review": sent[:120] + ("..." if len(sent) > 120 else "")
         })
     
-    # Добавляем вопросы с пропущенным словом (если получается)
+    # Вопросы с пропуском
     words_quiz = []
     for sent in sentences:
         words = sent.split()
         if 8 <= len(words) <= 18:
-            # Прячем важное слово (длиннее 5 букв)
             candidates = [i for i, w in enumerate(words) if len(re.sub(r'[^\w]', '', w)) > 5]
             if candidates:
                 idx = random.choice(candidates)
                 secret = re.sub(r'[^\w]', '', words[idx])
                 words[idx] = "______"
                 question_text = " ".join(words)
-                # Генерируем варианты
                 options = [secret]
-                # Простые отвлекающие
-                distractors = ["понятие", "процесс", "значение", "система", "явление", "метод", "результат"]
+                distractors = ["понятие", "процесс", "значение", "система", "явление", "метод", "результат", "условие"]
                 for d in distractors:
                     if d.lower() != secret.lower() and len(options) < 4:
                         options.append(d)
@@ -337,10 +216,10 @@ def local_quiz(text: str, num: int = 6) -> list:
                     "question": f"Вставьте пропущенное слово:\n\n{question_text}",
                     "options": options,
                     "correct": correct,
-                    "explanation": f"Правильный ответ: {secret}"
+                    "explanation": f"Правильный ответ: «{secret}»",
+                    "review": sent
                 })
     
-    # Смешиваем
     random.shuffle(words_quiz)
     final = (quiz[:max(2, num//2)] + words_quiz[:num//2])[:num]
     random.shuffle(final)
@@ -370,11 +249,61 @@ def get_grade(percent: int):
     if percent >= 60: return "3 (Удовл.)", "grade-3"
     return "2 (Неуд.)", "grade-2"
 
-def make_summary(text, length, api_key, provider):
-    return local_summary(text, length)
-
-def make_quiz(text, api_key, provider, num=6):
-    return local_quiz(text, num)
+def show_detailed_results(quiz, answers):
+    """Показывает подробный разбор: где ошибка и что повторить"""
+    correct_count = 0
+    mistakes = []
+    
+    for i, q in enumerate(quiz):
+        user_ans = answers.get(i, -1)
+        is_correct = user_ans == q["correct"]
+        
+        if is_correct:
+            correct_count += 1
+            st.markdown(f"""
+            <div class="success-box">
+                ✅ <strong>Вопрос {i+1}</strong> — верно
+            </div>
+            """, unsafe_allow_html=True)
+        else:
+            right_answer = q["options"][q["correct"]] if q["correct"] < len(q["options"]) else "—"
+            user_text = q["options"][user_ans] if 0 <= user_ans < len(q["options"]) else "нет ответа"
+            review = q.get("review") or q.get("explanation") or "Этот фрагмент материала"
+            
+            mistakes.append({
+                "num": i+1,
+                "question": q["question"][:80],
+                "review": review
+            })
+            
+            st.markdown(f"""
+            <div class="error-box">
+                ❌ <strong>Вопрос {i+1}</strong> — ошибка<br><br>
+                <strong>Твой ответ:</strong> {user_text}<br>
+                <strong>Правильный ответ:</strong> {right_answer}<br><br>
+                <strong>📖 Что повторить:</strong><br>
+                {review}
+            </div>
+            """, unsafe_allow_html=True)
+    
+    total = len(quiz)
+    percent = round(correct_count / total * 100) if total else 0
+    grade, gclass = get_grade(percent)
+    
+    st.markdown(f"""
+    <div class="card" style="text-align:center; margin-top:1.2rem;">
+        <div style="font-size:2.3rem;font-weight:700;">{percent}%</div>
+        <div class="grade-box {gclass}">{grade}</div>
+        <div style="margin-top:0.5rem;opacity:0.8;">{correct_count} из {total} правильных</div>
+    </div>
+    """, unsafe_allow_html=True)
+    
+    if mistakes:
+        st.markdown("### 📌 Что стоит повторить")
+        for m in mistakes:
+            st.markdown(f"- **Вопрос {m['num']}**: {m['review'][:150]}{'...' if len(m['review'])>150 else ''}")
+    
+    return percent, grade, correct_count, total
 
 # ====================== ИНТЕРФЕЙС ======================
 apply_theme(st.session_state.theme)
@@ -382,11 +311,10 @@ apply_theme(st.session_state.theme)
 st.markdown("""
 <div class="main-header">
     <h1>📚 Конспект + Тест</h1>
-    <p>Бесплатно · Без ключей · Можно делиться результатами</p>
+    <p>Бесплатно · Без ключей · Подробный разбор ошибок</p>
 </div>
 """, unsafe_allow_html=True)
 
-# ----- САЙДБАР -----
 with st.sidebar:
     st.markdown("### ⚙️ Настройки")
     
@@ -402,9 +330,9 @@ with st.sidebar:
     )
     
     st.divider()
-    st.markdown("### 👤 Как тебя зовут?")
-    st.caption("Имя будет видно, если поделишься результатом")
-    name = st.text_input("Имя", value=st.session_state.user_name, placeholder="Например: Алекс")
+    st.markdown("### 👤 Имя")
+    st.caption("Будет видно в ленте, если поделишься")
+    name = st.text_input("Как тебя зовут", value=st.session_state.user_name, placeholder="Алекс")
     st.session_state.user_name = name.strip()
     
     st.divider()
@@ -420,7 +348,7 @@ with st.sidebar:
     
     st.divider()
     st.markdown("### 📁 Категории")
-    new_cat = st.text_input("Новая категория", placeholder="Химия...")
+    new_cat = st.text_input("Новая", placeholder="Химия...")
     if st.button("➕ Добавить", use_container_width=True) and new_cat.strip():
         if new_cat.strip() not in st.session_state.data["categories"]:
             st.session_state.data["categories"].append(new_cat.strip())
@@ -429,7 +357,6 @@ with st.sidebar:
     for cat in st.session_state.data["categories"]:
         st.markdown(f"<span class='category-tag'>{cat}</span>", unsafe_allow_html=True)
 
-# ----- ВКЛАДКИ -----
 tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "📝 Новый", "📖 Конспекты", "🧪 Тесты", "🔍 Поиск", "🤝 Лента", "📅 Экзамен"
 ])
@@ -462,8 +389,8 @@ with tab1:
             st.warning("Добавь материал")
         else:
             with st.spinner("Делаю конспект и тест..."):
-                summary = make_summary(material_text, st.session_state.length, "", "Без ИИ")
-                quiz = make_quiz(material_text, "", "Без ИИ")
+                summary = local_summary(material_text, st.session_state.length)
+                quiz = local_quiz(material_text)
             
             note_id = hashlib.md5(f"{datetime.now()}{random.random()}".encode()).hexdigest()[:10]
             note = {
@@ -498,11 +425,8 @@ with tab1:
                 ans = st.radio(f"q{i}", q["options"], key=f"n_{note_id}_{i}", label_visibility="collapsed")
                 answers[i] = q["options"].index(ans) if ans in q["options"] else -1
             
-            if st.button("Проверить и поделиться", key=f"chk_{note_id}", use_container_width=True):
-                correct = sum(1 for i, q in enumerate(quiz) if answers.get(i) == q["correct"])
-                total = len(quiz)
-                percent = round(correct / total * 100) if total else 0
-                grade, gclass = get_grade(percent)
+            if st.button("Проверить и разобрать ошибки", key=f"chk_{note_id}", use_container_width=True):
+                percent, grade, correct, total = show_detailed_results(quiz, answers)
                 
                 result = {
                     "date": datetime.now().isoformat(),
@@ -515,18 +439,9 @@ with tab1:
                 }
                 st.session_state.data.setdefault("test_results", []).append(result)
                 st.session_state.data.setdefault("shared_results", []).insert(0, result)
-                # Оставляем только последние 30
                 st.session_state.data["shared_results"] = st.session_state.data["shared_results"][:30]
                 save_data(st.session_state.data)
-                
-                st.markdown(f"""
-                <div class="card" style="text-align:center;">
-                    <div style="font-size:2.3rem;font-weight:700;">{percent}%</div>
-                    <div class="grade-box {gclass}">{grade}</div>
-                    <div style="margin-top:0.5rem;opacity:0.8;">{correct} из {total}</div>
-                </div>
-                """, unsafe_allow_html=True)
-                st.success("Результат добавлен в общую ленту!")
+                st.success("Результат добавлен в ленту")
 
 # ====================== 2. КОНСПЕКТЫ ======================
 with tab2:
@@ -534,7 +449,7 @@ with tab2:
     if not st.session_state.data["notes"]:
         st.info("Пока пусто.")
     else:
-        search = st.text_input("🔍 Поиск", placeholder="Поиск по конспектам...", label_visibility="collapsed")
+        search = st.text_input("🔍 Поиск", placeholder="Поиск...", label_visibility="collapsed")
         notes = st.session_state.data["notes"]
         if search.strip():
             q = search.lower()
@@ -564,47 +479,36 @@ with tab3:
                     ans = st.radio(" ", q["options"], key=f"t_{quiz['id']}_{i}", label_visibility="collapsed")
                     user_ans[i] = q["options"].index(ans) if ans in q["options"] else -1
                 
-                if st.button("Проверить", key=f"ct_{quiz['id']}", use_container_width=True):
-                    correct = sum(1 for i, q in enumerate(quiz["questions"]) if user_ans.get(i) == q["correct"])
-                    percent = round(correct / len(quiz["questions"]) * 100)
-                    grade, gclass = get_grade(percent)
-                    st.markdown(f'<div class="grade-box {gclass}">{percent}% · {grade}</div>', unsafe_allow_html=True)
+                if st.button("Проверить и разобрать ошибки", key=f"ct_{quiz['id']}", use_container_width=True):
+                    show_detailed_results(quiz["questions"], user_ans)
 
 # ====================== 4. ПОИСК ======================
 with tab4:
     st.markdown("#### 🔍 Найти материалы")
-    st.caption("Видеоуроки, объяснения и статьи — без ИИ")
-    
-    topic = st.text_input("Тема", placeholder="Например: Клеточная теория, Теорема Виета...")
+    topic = st.text_input("Тема", placeholder="Клеточная теория, Теорема Виета...")
     
     if topic.strip():
         q = quote_plus(topic.strip())
-        st.markdown("##### Видео")
         st.markdown(f"""
         <a class="search-link" href="https://www.youtube.com/results?search_query={q}+урок" target="_blank">▶ YouTube — уроки</a>
         <a class="search-link" href="https://www.youtube.com/results?search_query={q}+объяснение" target="_blank">▶ YouTube — объяснение</a>
         <a class="search-link" href="https://www.youtube.com/results?search_query={q}+лекция" target="_blank">▶ YouTube — лекции</a>
-        """, unsafe_allow_html=True)
-        
-        st.markdown("##### Статьи")
-        st.markdown(f"""
-        <a class="search-link" href="https://www.google.com/search?q={q}" target="_blank">🔍 Google</a>
         <a class="search-link" href="https://ru.wikipedia.org/w/index.php?search={q}" target="_blank">📖 Википедия</a>
         <a class="search-link" href="https://www.google.com/search?q={q}+конспект" target="_blank">📝 Готовые конспекты</a>
         """, unsafe_allow_html=True)
 
-# ====================== 5. ЛЕНТА (делиться результатами) ======================
+# ====================== 5. ЛЕНТА ======================
 with tab5:
     st.markdown("#### 🤝 Лента результатов")
-    st.caption("Здесь видно результаты тех, кто нажал «Поделиться». Можно поддерживать друг друга.")
+    st.caption("Результаты тех, кто нажал «Поделиться»")
     
     shared = st.session_state.data.get("shared_results", [])
-    
     if not shared:
-        st.info("Пока никто не поделился результатами. Пройди тест и нажми «Проверить и поделиться».")
+        st.info("Пока пусто. Пройди тест и нажми «Проверить и разобрать ошибки».")
     else:
         for r in shared[:20]:
             name = r.get("name") or "Аноним"
+            _, gclass = get_grade(r.get("percent", 0))
             st.markdown(f"""
             <div class="share-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -612,7 +516,7 @@ with tab5:
                         <strong>{name}</strong> · {r.get('title', '')[:40]}<br>
                         <small style="opacity:0.7;">{r.get('date','')[:16].replace('T',' ')}</small>
                     </div>
-                    <div class="grade-box {get_grade(r.get('percent',0))[1]}">{r.get('percent',0)}%</div>
+                    <div class="grade-box {gclass}">{r.get('percent',0)}%</div>
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -647,11 +551,8 @@ with tab6:
             ans = st.radio(" ", q["options"], key=f"e_{i}", label_visibility="collapsed")
             exam_ans[i] = q["options"].index(ans) if ans in q["options"] else -1
         
-        if st.button("Сдать", type="primary", use_container_width=True):
-            correct = sum(1 for i, q in enumerate(st.session_state.exam_questions) if exam_ans.get(i) == q["correct"])
-            total = len(st.session_state.exam_questions)
-            percent = round(correct / total * 100)
-            grade, gclass = get_grade(percent)
+        if st.button("Сдать и разобрать", type="primary", use_container_width=True):
+            percent, grade, correct, total = show_detailed_results(st.session_state.exam_questions, exam_ans)
             
             result = {
                 "date": datetime.now().isoformat(),
@@ -666,17 +567,10 @@ with tab6:
             st.session_state.data.setdefault("shared_results", []).insert(0, result)
             save_data(st.session_state.data)
             
-            st.markdown(f"""
-            <div class="card" style="text-align:center;">
-                <div style="font-size:2.3rem;font-weight:700;">{percent}%</div>
-                <div class="grade-box {gclass}">{grade}</div>
-            </div>
-            """, unsafe_allow_html=True)
-            
             if st.button("Закрыть"):
                 st.session_state.exam_started = False
                 st.session_state.exam_questions = []
                 st.rerun()
 
 st.markdown("---")
-st.caption("Полностью бесплатно · Без ключей · Зелёная тема")
+st.caption("После теста показывается, где ошибка и что именно повторить")
