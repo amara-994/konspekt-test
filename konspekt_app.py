@@ -14,7 +14,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# ====================== СТИЛИ (современный интерфейс) ======================
+# ====================== СТИЛИ ======================
 def apply_theme(theme: str):
     dark = theme == "Тёмная"
     
@@ -224,14 +224,19 @@ if "length" not in st.session_state:
 if "api_key" not in st.session_state:
     st.session_state.api_key = ""
 if "provider" not in st.session_state:
-    st.session_state.provider = "DeepSeek"
+    st.session_state.provider = "Groq (бесплатно)"
 
 # ====================== ПРОВАЙДЕРЫ ======================
 PROVIDERS = {
+    "Groq (бесплатно)": {
+        "base_url": "https://api.groq.com/openai/v1",
+        "model": "llama-3.3-70b-versatile",
+        "help": "Полностью бесплатно. Ключ: console.groq.com"
+    },
     "DeepSeek": {
         "base_url": "https://api.deepseek.com",
         "model": "deepseek-chat",
-        "help": "Бесплатный лимит + дёшево. Ключ: platform.deepseek.com"
+        "help": "Есть бесплатный лимит. Ключ: platform.deepseek.com"
     },
     "Grok (xAI)": {
         "base_url": "https://api.x.ai/v1",
@@ -248,7 +253,7 @@ PROVIDERS = {
 def generate_with_llm(prompt: str, api_key: str, provider: str, max_tokens: int = 2500, temperature: float = 0.4) -> str:
     try:
         from openai import OpenAI
-        conf = PROVIDERS.get(provider, PROVIDERS["DeepSeek"])
+        conf = PROVIDERS.get(provider, PROVIDERS["Groq (бесплатно)"])
         client = OpenAI(api_key=api_key, base_url=conf["base_url"])
         response = client.chat.completions.create(
             model=conf["model"],
@@ -261,7 +266,7 @@ def generate_with_llm(prompt: str, api_key: str, provider: str, max_tokens: int 
         )
         return response.choices[0].message.content.strip()
     except Exception as e:
-        return f"Ошибка генерации: {str(e)}\n\nПроверь API-ключ и сервис."
+        return f"Ошибка генерации: {str(e)}\n\nПроверь API-ключ и выбранный сервис."
 
 def make_summary(text: str, length: str, api_key: str, provider: str) -> str:
     length_map = {
@@ -400,8 +405,37 @@ with st.sidebar:
     st.session_state.provider = provider
     st.caption(PROVIDERS[provider]["help"])
     
-    api_key = st.text_input("API-ключ", value=st.session_state.api_key, type="password", placeholder="sk-...")
+    api_key = st.text_input("API-ключ", value=st.session_state.api_key, type="password", placeholder="gsk_... или sk-...")
     st.session_state.api_key = api_key
+    
+    st.divider()
+    st.markdown("### 🎵 Музыка для учёбы")
+    
+    music_choice = st.selectbox(
+        "Фоновая музыка",
+        [
+            "Выключено",
+            "Lo-fi для учёбы",
+            "Спокойный джаз",
+            "Природа / Дождь",
+            "Классика (фокус)"
+        ]
+    )
+    
+    music_embeds = {
+        "Lo-fi для учёбы": "https://www.youtube.com/embed/jfKfPfyJRdk?autoplay=0",
+        "Спокойный джаз": "https://www.youtube.com/embed/Dx5qFachd3A?autoplay=0",
+        "Природа / Дождь": "https://www.youtube.com/embed/mPZkdG2P2I4?autoplay=0",
+        "Классика (фокус)": "https://www.youtube.com/embed/jgpJXquGZbU?autoplay=0"
+    }
+    
+    if music_choice != "Выключено":
+        st.markdown(f"""
+        <iframe width="100%" height="120" src="{music_embeds[music_choice]}" 
+        title="Music" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+        allowfullscreen style="border-radius:10px; margin-top:8px;"></iframe>
+        """, unsafe_allow_html=True)
+        st.caption("Музыка играет в фоне. Можно свернуть.")
     
     st.divider()
     st.markdown("### 📁 Категории")
@@ -603,7 +637,7 @@ with tab3:
                     </div>
                     """, unsafe_allow_html=True)
 
-# ----- ВКЛАДКА 4: СТАТИСТИКА -----
+# ----- ВКЛАДКА 4 -----
 with tab4:
     st.markdown("#### 📊 Статистика")
     
@@ -766,4 +800,4 @@ with tab5:
             st.markdown(f"- **{r['date'][:10]}** → {r['percent']}% · {r.get('grade', '')}")
 
 st.markdown("---")
-st.caption("На телефоне открой меню ☰ слева, чтобы настроить API-ключ и тему.")
+st.caption("На телефоне открой меню ☰ слева. Рекомендуется провайдер Groq — он бесплатный.")
