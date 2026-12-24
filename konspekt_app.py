@@ -7,6 +7,7 @@ from datetime import datetime, date
 from io import BytesIO
 import hashlib
 from urllib.parse import quote_plus
+import urllib.request
 
 st.set_page_config(
     page_title="Конспект + Тест",
@@ -90,6 +91,10 @@ def apply_theme(theme: str):
         background: {card_bg}; border: 1px solid {card_border}; border-radius: 12px;
         text-decoration: none; color: {text} !important; font-weight: 500;
     }}
+    .wiki-box {{
+        background: {card_bg}; border: 1px solid {card_border}; border-radius: 16px;
+        padding: 1.3rem; margin-top: 1rem; line-height: 1.6;
+    }}
     .share-card {{
         background: {card_bg}; border: 1px solid {card_border}; border-radius: 14px;
         padding: 1rem 1.2rem; margin-bottom: 0.7rem;
@@ -135,6 +140,38 @@ if "length" not in st.session_state:
 if "user_name" not in st.session_state:
     st.session_state.user_name = ""
 
+# ====================== ВИКИПЕДИЯ (текст прямо на сайте) ======================
+def get_wikipedia_summary(topic: str) -> dict:
+    """Получает краткое описание из русской Википедии"""
+    try:
+        # Сначала ищем страницу
+        search_url = f"https://ru.wikipedia.org/w/api.php?action=opensearch&search={quote_plus(topic)}&limit=1&namespace=0&format=json"
+        req = urllib.request.Request(search_url, headers={"User-Agent": "KonspektApp/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode())
+        
+        if not data[1]:
+            return {"title": None, "extract": "Ничего не найдено по этому запросу. Попробуй другую формулировку."}
+        
+        title = data[1][0]
+        
+        # Получаем краткое содержание
+        summary_url = f"https://ru.wikipedia.org/api/rest_v1/page/summary/{quote_plus(title)}"
+        req2 = urllib.request.Request(summary_url, headers={"User-Agent": "KonspektApp/1.0"})
+        with urllib.request.urlopen(req2, timeout=8) as resp2:
+            info = json.loads(resp2.read().decode())
+        
+        extract = info.get("extract") or info.get("description") or "Описание недоступно."
+        page_url = info.get("content_urls", {}).get("desktop", {}).get("page", "")
+        
+        return {
+            "title": info.get("title") or title,
+            "extract": extract,
+            "url": page_url
+        }
+    except Exception as e:
+        return {"title": None, "extract": f"Не удалось загрузить. Ошибка: {str(e)[:80]}"}
+
 # ====================== ЛОГИКА ======================
 def local_summary(text: str, length: str) -> str:
     text = re.sub(r'\s+', ' ', text).strip()
@@ -172,10 +209,10 @@ def local_quiz(text: str, num: int = 6) -> list:
     
     if len(sentences) < 3:
         return [{
-            "question": "Мало текста для теста. Добавь больше материала.",
+            "question": "Мало текста для теста.",
             "options": ["Понятно"],
             "correct": 0,
-            "explanation": "Добавь более длинный текст.",
+            "explanation": "",
             "review": "Весь материал"
         }]
     
@@ -187,11 +224,10 @@ def local_quiz(text: str, num: int = 6) -> list:
             "question": f"Верно ли это утверждение?\n\n«{sent}»",
             "options": ["Да, верно", "Нет, неверно", "Частично верно", "Затрудняюсь ответить"],
             "correct": 0,
-            "explanation": "Это утверждение взято напрямую из материала.",
-            "review": sent[:120] + ("..." if len(sent) > 120 else "")
+            "explanation": "Утверждение из материала.",
+            "review": sent[:140] + ("..." if len(sent) > 140 else "")
         })
     
-    # Вопросы с пропуском
     words_quiz = []
     for sent in sentences:
         words = sent.split()
@@ -203,7 +239,7 @@ def local_quiz(text: str, num: int = 6) -> list:
                 words[idx] = "______"
                 question_text = " ".join(words)
                 options = [secret]
-                distractors = ["понятие", "процесс", "значение", "система", "явление", "метод", "результат", "условие"]
+                distractors = ["понятие", "процесс", "значение", "система", "явление", "метод", "результат"]
                 for d in distractors:
                     if d.lower() != secret.lower() and len(options) < 4:
                         options.append(d)
@@ -250,7 +286,6 @@ def get_grade(percent: int):
     return "2 (Неуд.)", "grade-2"
 
 def show_detailed_results(quiz, answers):
-    """Показывает подробный разбор: где ошибка и что повторить"""
     correct_count = 0
     mistakes = []
     
@@ -260,29 +295,20 @@ def show_detailed_results(quiz, answers):
         
         if is_correct:
             correct_count += 1
-            st.markdown(f"""
-            <div class="success-box">
-                ✅ <strong>Вопрос {i+1}</strong> — верно
-            </div>
-            """, unsafe_allow_html=True)
+            st.markdown(f'<div class="success-box">✅ <strong>Вопрос {i+1}</strong> — верно</div>', unsafe_allow_html=True)
         else:
             right_answer = q["options"][q["correct"]] if q["correct"] < len(q["options"]) else "—"
             user_text = q["options"][user_ans] if 0 <= user_ans < len(q["options"]) else "нет ответа"
-            review = q.get("review") or q.get("explanation") or "Этот фрагмент материала"
+            review = q.get("review") or q.get("explanation") or "Этот фрагмент"
             
-            mistakes.append({
-                "num": i+1,
-                "question": q["question"][:80],
-                "review": review
-            })
+            mistakes.append({"num": i+1, "review": review})
             
             st.markdown(f"""
             <div class="error-box">
                 ❌ <strong>Вопрос {i+1}</strong> — ошибка<br><br>
                 <strong>Твой ответ:</strong> {user_text}<br>
                 <strong>Правильный ответ:</strong> {right_answer}<br><br>
-                <strong>📖 Что повторить:</strong><br>
-                {review}
+                <strong>📖 Что повторить:</strong><br>{review}
             </div>
             """, unsafe_allow_html=True)
     
@@ -294,14 +320,14 @@ def show_detailed_results(quiz, answers):
     <div class="card" style="text-align:center; margin-top:1.2rem;">
         <div style="font-size:2.3rem;font-weight:700;">{percent}%</div>
         <div class="grade-box {gclass}">{grade}</div>
-        <div style="margin-top:0.5rem;opacity:0.8;">{correct_count} из {total} правильных</div>
+        <div style="margin-top:0.5rem;opacity:0.8;">{correct_count} из {total}</div>
     </div>
     """, unsafe_allow_html=True)
     
     if mistakes:
         st.markdown("### 📌 Что стоит повторить")
         for m in mistakes:
-            st.markdown(f"- **Вопрос {m['num']}**: {m['review'][:150]}{'...' if len(m['review'])>150 else ''}")
+            st.markdown(f"- **Вопрос {m['num']}**: {m['review'][:160]}{'...' if len(m['review'])>160 else ''}")
     
     return percent, grade, correct_count, total
 
@@ -311,7 +337,7 @@ apply_theme(st.session_state.theme)
 st.markdown("""
 <div class="main-header">
     <h1>📚 Конспект + Тест</h1>
-    <p>Бесплатно · Без ключей · Подробный разбор ошибок</p>
+    <p>Бесплатно · Текст показывается здесь · Видео — на YouTube</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -331,7 +357,6 @@ with st.sidebar:
     
     st.divider()
     st.markdown("### 👤 Имя")
-    st.caption("Будет видно в ленте, если поделишься")
     name = st.text_input("Как тебя зовут", value=st.session_state.user_name, placeholder="Алекс")
     st.session_state.user_name = name.strip()
     
@@ -369,7 +394,7 @@ with tab1:
     material_text = ""
     
     if input_method == "Текст":
-        material_text = st.text_area("Вставь текст", height=200, placeholder="Текст лекции или параграфа...")
+        material_text = st.text_area("Вставь текст", height=200, placeholder="Текст лекции...")
     else:
         uploaded = st.file_uploader("Файл", type=["pdf", "docx", "txt"])
         if uploaded:
@@ -388,7 +413,7 @@ with tab1:
         if not material_text.strip():
             st.warning("Добавь материал")
         else:
-            with st.spinner("Делаю конспект и тест..."):
+            with st.spinner("Делаю..."):
                 summary = local_summary(material_text, st.session_state.length)
                 quiz = local_quiz(material_text)
             
@@ -427,21 +452,17 @@ with tab1:
             
             if st.button("Проверить и разобрать ошибки", key=f"chk_{note_id}", use_container_width=True):
                 percent, grade, correct, total = show_detailed_results(quiz, answers)
-                
                 result = {
                     "date": datetime.now().isoformat(),
                     "title": note["title"],
-                    "correct": correct,
-                    "total": total,
-                    "percent": percent,
-                    "grade": grade,
+                    "correct": correct, "total": total,
+                    "percent": percent, "grade": grade,
                     "name": st.session_state.user_name or "Аноним"
                 }
                 st.session_state.data.setdefault("test_results", []).append(result)
                 st.session_state.data.setdefault("shared_results", []).insert(0, result)
                 st.session_state.data["shared_results"] = st.session_state.data["shared_results"][:30]
                 save_data(st.session_state.data)
-                st.success("Результат добавлен в ленту")
 
 # ====================== 2. КОНСПЕКТЫ ======================
 with tab2:
@@ -454,7 +475,6 @@ with tab2:
         if search.strip():
             q = search.lower()
             notes = [n for n in notes if q in n["title"].lower() or q in n.get("summary", "").lower()]
-        
         for note in notes:
             with st.expander(f"📄 {note['title']} · {note['category']} · {note['created'][:10]}"):
                 st.markdown(f"<span class='category-tag'>{note['category']}</span>", unsafe_allow_html=True)
@@ -478,33 +498,48 @@ with tab3:
                     st.markdown(f"**{i+1}. {q['question']}**")
                     ans = st.radio(" ", q["options"], key=f"t_{quiz['id']}_{i}", label_visibility="collapsed")
                     user_ans[i] = q["options"].index(ans) if ans in q["options"] else -1
-                
                 if st.button("Проверить и разобрать ошибки", key=f"ct_{quiz['id']}", use_container_width=True):
                     show_detailed_results(quiz["questions"], user_ans)
 
-# ====================== 4. ПОИСК ======================
+# ====================== 4. ПОИСК (текст на сайте + видео ссылки) ======================
 with tab4:
-    st.markdown("#### 🔍 Найти материалы")
-    topic = st.text_input("Тема", placeholder="Клеточная теория, Теорема Виета...")
+    st.markdown("#### 🔍 Поиск материалов")
+    st.caption("Текст показывается здесь · Видео открываются на YouTube")
     
-    if topic.strip():
+    topic = st.text_input("Тема", placeholder="Например: Клеточная теория, Теорема Пифагора...")
+    
+    if st.button("Найти", type="primary", use_container_width=True) and topic.strip():
+        with st.spinner("Ищу информацию..."):
+            wiki = get_wikipedia_summary(topic.strip())
+        
+        if wiki.get("title"):
+            st.markdown(f"### {wiki['title']}")
+            st.markdown(f"""
+            <div class="wiki-box">
+                {wiki['extract']}
+            </div>
+            """, unsafe_allow_html=True)
+            
+            if wiki.get("url"):
+                st.caption(f"Источник: Википедия")
+        else:
+            st.warning(wiki.get("extract", "Ничего не найдено"))
+        
+        # Видео оставляем ссылками
         q = quote_plus(topic.strip())
+        st.markdown("##### 🎬 Видеоуроки")
         st.markdown(f"""
         <a class="search-link" href="https://www.youtube.com/results?search_query={q}+урок" target="_blank">▶ YouTube — уроки</a>
         <a class="search-link" href="https://www.youtube.com/results?search_query={q}+объяснение" target="_blank">▶ YouTube — объяснение</a>
         <a class="search-link" href="https://www.youtube.com/results?search_query={q}+лекция" target="_blank">▶ YouTube — лекции</a>
-        <a class="search-link" href="https://ru.wikipedia.org/w/index.php?search={q}" target="_blank">📖 Википедия</a>
-        <a class="search-link" href="https://www.google.com/search?q={q}+конспект" target="_blank">📝 Готовые конспекты</a>
         """, unsafe_allow_html=True)
 
 # ====================== 5. ЛЕНТА ======================
 with tab5:
     st.markdown("#### 🤝 Лента результатов")
-    st.caption("Результаты тех, кто нажал «Поделиться»")
-    
     shared = st.session_state.data.get("shared_results", [])
     if not shared:
-        st.info("Пока пусто. Пройди тест и нажми «Проверить и разобрать ошибки».")
+        st.info("Пока пусто.")
     else:
         for r in shared[:20]:
             name = r.get("name") or "Аноним"
@@ -552,25 +587,11 @@ with tab6:
             exam_ans[i] = q["options"].index(ans) if ans in q["options"] else -1
         
         if st.button("Сдать и разобрать", type="primary", use_container_width=True):
-            percent, grade, correct, total = show_detailed_results(st.session_state.exam_questions, exam_ans)
-            
-            result = {
-                "date": datetime.now().isoformat(),
-                "title": "Месячный экзамен",
-                "correct": correct,
-                "total": total,
-                "percent": percent,
-                "grade": grade,
-                "name": st.session_state.user_name or "Аноним"
-            }
-            st.session_state.data.setdefault("exam_results", []).append(result)
-            st.session_state.data.setdefault("shared_results", []).insert(0, result)
-            save_data(st.session_state.data)
-            
+            show_detailed_results(st.session_state.exam_questions, exam_ans)
             if st.button("Закрыть"):
                 st.session_state.exam_started = False
                 st.session_state.exam_questions = []
                 st.rerun()
 
 st.markdown("---")
-st.caption("После теста показывается, где ошибка и что именно повторить")
+st.caption("Текст из Википедии показывается прямо здесь · Видео — на YouTube")
