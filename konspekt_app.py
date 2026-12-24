@@ -2,11 +2,12 @@ import streamlit as st
 import json
 import os
 import random
+import re
 from datetime import datetime, date
 from io import BytesIO
 import hashlib
+from urllib.parse import quote_plus
 
-# ====================== НАСТРОЙКИ ======================
 st.set_page_config(
     page_title="Конспект + Тест",
     page_icon="📚",
@@ -14,32 +15,38 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# ====================== СТИЛИ ======================
+# ====================== ЦВЕТОВАЯ ГАММА ======================
+# #0F2A1D  #375534  #6B9071  #AEC3B0  #E3EED4
+
 def apply_theme(theme: str):
     dark = theme == "Тёмная"
     
     if dark:
-        bg = "#0f1117"
-        sidebar_bg = "#161b22"
-        card_bg = "#1c2128"
-        card_border = "#30363d"
-        text = "#e6edf3"
-        text_secondary = "#8b949e"
-        accent = "#3b82f6"
-        accent_hover = "#2563eb"
-        input_bg = "#0d1117"
-        header_grad = "linear-gradient(135deg, #1a1f2e, #161b22)"
+        bg = "#0F2A1D"
+        sidebar_bg = "#0F2A1D"
+        card_bg = "#375534"
+        card_border = "#6B9071"
+        text = "#E3EED4"
+        text_secondary = "#AEC3B0"
+        accent = "#AEC3B0"
+        accent_hover = "#E3EED4"
+        input_bg = "#375534"
+        header_grad = "linear-gradient(135deg, #0F2A1D, #375534)"
+        tag_bg = "#6B9071"
+        tag_text = "#E3EED4"
     else:
-        bg = "#f0f2f5"
-        sidebar_bg = "#ffffff"
-        card_bg = "#ffffff"
-        card_border = "#e5e7eb"
-        text = "#111827"
-        text_secondary = "#6b7280"
-        accent = "#2563eb"
-        accent_hover = "#1d4ed8"
-        input_bg = "#ffffff"
-        header_grad = "linear-gradient(135deg, #eff6ff, #dbeafe)"
+        bg = "#E3EED4"
+        sidebar_bg = "#F5F9F0"
+        card_bg = "#FFFFFF"
+        card_border = "#AEC3B0"
+        text = "#0F2A1D"
+        text_secondary = "#375534"
+        accent = "#375534"
+        accent_hover = "#0F2A1D"
+        input_bg = "#FFFFFF"
+        header_grad = "linear-gradient(135deg, #AEC3B0, #E3EED4)"
+        tag_bg = "#AEC3B0"
+        tag_text = "#0F2A1D"
     
     st.markdown(f"""
     <style>
@@ -74,7 +81,7 @@ def apply_theme(theme: str):
     .main-header {{
         background: {header_grad};
         padding: 1.4rem 1.6rem;
-        border-radius: 16px;
+        border-radius: 18px;
         margin-bottom: 1.5rem;
         border: 1px solid {card_border};
     }}
@@ -93,7 +100,7 @@ def apply_theme(theme: str):
     .metric-card {{
         background: {card_bg};
         border: 1px solid {card_border};
-        border-radius: 14px;
+        border-radius: 16px;
         padding: 1.2rem 1.4rem;
         height: 100%;
     }}
@@ -112,38 +119,36 @@ def apply_theme(theme: str):
     .card {{
         background: {card_bg};
         border: 1px solid {card_border};
-        border-radius: 14px;
+        border-radius: 16px;
         padding: 1.3rem;
         margin-bottom: 1rem;
     }}
     
     .stButton > button {{
-        border-radius: 10px !important;
+        border-radius: 12px !important;
         font-weight: 600 !important;
-        padding: 0.6rem 1.3rem !important;
-        min-height: 46px !important;
-        font-size: 0.95rem !important;
+        padding: 0.65rem 1.3rem !important;
+        min-height: 48px !important;
         border: none !important;
+        background: {accent} !important;
+        color: {"#0F2A1D" if dark else "#E3EED4"} !important;
     }}
     .stButton > button[kind="primary"] {{
         background: {accent} !important;
-        color: white !important;
-    }}
-    .stButton > button[kind="primary"]:hover {{
-        background: {accent_hover} !important;
+        color: {"#0F2A1D" if dark else "#E3EED4"} !important;
     }}
     
     .stTextInput input, .stTextArea textarea, .stSelectbox > div > div {{
         background-color: {input_bg} !important;
         color: {text} !important;
         border: 1px solid {card_border} !important;
-        border-radius: 10px !important;
+        border-radius: 12px !important;
     }}
     
     .category-tag {{
         display: inline-block;
-        background: {accent}22;
-        color: {accent};
+        background: {tag_bg};
+        color: {tag_text};
         padding: 0.25rem 0.75rem;
         border-radius: 20px;
         font-size: 0.78rem;
@@ -153,24 +158,47 @@ def apply_theme(theme: str):
     
     .grade-box {{
         display: inline-block;
-        padding: 0.4rem 1rem;
-        border-radius: 8px;
+        padding: 0.45rem 1.1rem;
+        border-radius: 10px;
         font-weight: 700;
         font-size: 1.05rem;
     }}
-    .grade-5 {{ background: #dcfce7; color: #166534; }}
-    .grade-4 {{ background: #dbeafe; color: #1e40af; }}
-    .grade-3 {{ background: #fef9c3; color: #854d0e; }}
-    .grade-2 {{ background: #fee2e2; color: #991b1b; }}
+    .grade-5 {{ background: #AEC3B0; color: #0F2A1D; }}
+    .grade-4 {{ background: #6B9071; color: #E3EED4; }}
+    .grade-3 {{ background: #375534; color: #E3EED4; }}
+    .grade-2 {{ background: #0F2A1D; color: #E3EED4; border: 1px solid #6B9071; }}
+    
+    .search-link {{
+        display: block;
+        padding: 0.85rem 1.1rem;
+        margin: 0.45rem 0;
+        background: {card_bg};
+        border: 1px solid {card_border};
+        border-radius: 12px;
+        text-decoration: none;
+        color: {text} !important;
+        font-weight: 500;
+        transition: 0.15s;
+    }}
+    .search-link:hover {{
+        border-color: {accent};
+        background: {tag_bg}33;
+    }}
+    
+    .share-card {{
+        background: {card_bg};
+        border: 1px solid {card_border};
+        border-radius: 14px;
+        padding: 1rem 1.2rem;
+        margin-bottom: 0.7rem;
+    }}
     
     button[data-baseweb="tab"] {{
         font-weight: 600 !important;
-        font-size: 0.95rem !important;
     }}
     
     @media (max-width: 768px) {{
         .main-header h1 {{ font-size: 1.4rem !important; }}
-        .metric-value {{ font-size: 1.5rem !important; }}
         .stButton > button {{
             width: 100% !important;
             min-height: 50px !important;
@@ -180,15 +208,11 @@ def apply_theme(theme: str):
             flex: 1 1 100% !important;
             min-width: 100% !important;
         }}
-        .block-container {{
-            padding-left: 0.7rem !important;
-            padding-right: 0.7rem !important;
-        }}
     }}
     
     .block-container {{
         padding-top: 1.2rem;
-        max-width: 1200px;
+        max-width: 1100px;
     }}
     </style>
     """, unsafe_allow_html=True)
@@ -208,7 +232,8 @@ def load_data():
         "notes": [],
         "quizzes": [],
         "exam_results": [],
-        "test_results": []
+        "test_results": [],
+        "shared_results": []   # общие результаты для ленты
     }
 
 def save_data(data):
@@ -218,131 +243,108 @@ def save_data(data):
 if "data" not in st.session_state:
     st.session_state.data = load_data()
 if "theme" not in st.session_state:
-    st.session_state.theme = "Светлая"
+    st.session_state.theme = "Тёмная"
 if "length" not in st.session_state:
     st.session_state.length = "Средний"
 if "api_key" not in st.session_state:
     st.session_state.api_key = ""
 if "provider" not in st.session_state:
-    st.session_state.provider = "Groq (бесплатно)"
+    st.session_state.provider = "Без ИИ (бесплатно)"
+if "user_name" not in st.session_state:
+    st.session_state.user_name = ""
 
-# ====================== ПРОВАЙДЕРЫ ======================
-PROVIDERS = {
-    "Groq (бесплатно)": {
-        "base_url": "https://api.groq.com/openai/v1",
-        "model": "llama-3.3-70b-versatile",
-        "help": "Полностью бесплатно. Ключ: console.groq.com"
-    },
-    "DeepSeek": {
-        "base_url": "https://api.deepseek.com",
-        "model": "deepseek-chat",
-        "help": "Есть бесплатный лимит. Ключ: platform.deepseek.com"
-    },
-    "Grok (xAI)": {
-        "base_url": "https://api.x.ai/v1",
-        "model": "grok-3",
-        "help": "Ключ: console.x.ai"
-    },
-    "OpenAI": {
-        "base_url": "https://api.openai.com/v1",
-        "model": "gpt-4o-mini",
-        "help": "Ключ: platform.openai.com"
-    }
-}
+# ====================== ЛОГИКА БЕЗ ИИ ======================
+def local_summary(text: str, length: str) -> str:
+    text = re.sub(r'\s+', ' ', text).strip()
+    sentences = re.split(r'(?<=[.!?])\s+', text)
+    sentences = [s.strip() for s in sentences if len(s.strip()) > 30]
+    
+    if not sentences:
+        return "Не удалось обработать текст."
+    
+    if length == "Короткий":
+        body = sentences[:6]
+    elif length == "Подробный":
+        body = sentences[:16]
+    else:
+        body = sentences[:10]
+    
+    intro = body[0]
+    main = body[1:-1] if len(body) > 2 else body[1:]
+    conclusion = body[-1] if len(body) > 1 else ""
+    
+    result = "### Введение\n" + intro + "\n\n"
+    if main:
+        result += "### Основные положения\n"
+        for i, s in enumerate(main, 1):
+            result += f"{i}. {s}\n\n"
+    if conclusion and conclusion != intro:
+        result += "### Вывод\n" + conclusion + "\n"
+    
+    result += "\n---\n*Создано без ИИ. Можно редактировать.*"
+    return result
 
-def generate_with_llm(prompt: str, api_key: str, provider: str, max_tokens: int = 2500, temperature: float = 0.4) -> str:
-    try:
-        from openai import OpenAI
-        conf = PROVIDERS.get(provider, PROVIDERS["Groq (бесплатно)"])
-        client = OpenAI(api_key=api_key, base_url=conf["base_url"])
-        response = client.chat.completions.create(
-            model=conf["model"],
-            messages=[
-                {"role": "system", "content": "Ты опытный преподаватель. Отвечай только на русском. Будь чётким и структурированным."},
-                {"role": "user", "content": prompt}
-            ],
-            temperature=temperature,
-            max_tokens=max_tokens
-        )
-        return response.choices[0].message.content.strip()
-    except Exception as e:
-        return f"Ошибка генерации: {str(e)}\n\nПроверь API-ключ и выбранный сервис."
-
-def make_summary(text: str, length: str, api_key: str, provider: str) -> str:
-    length_map = {
-        "Короткий": "очень короткий (5–8 предложений, только главное)",
-        "Средний": "средний (1–1.5 страницы, структурированный)",
-        "Подробный": "подробный (2–3 страницы, с примерами)"
-    }
-    prompt = f"""Сделай конспект в стиле ответа на экзаменационный билет.
-
-Требования:
-- Формат: как устный ответ студента
-- Длина: {length_map.get(length, "средний")}
-- Структура: введение → основные пункты → вывод
-- Язык: русский
-- Ключевые термины: **термин**
-- Сразу по делу
-
-Материал:
-{text[:14000]}
-"""
-    return generate_with_llm(prompt, api_key, provider, max_tokens=3000)
-
-def make_quiz(text: str, api_key: str, provider: str, num_questions: int = 6) -> list:
-    prompt = f"""Создай тест из {num_questions} вопросов.
-
-Формат — СТРОГО JSON:
-[
-  {{
-    "question": "Текст",
-    "options": ["A", "B", "C", "D"],
-    "correct": 0,
-    "explanation": "Объяснение"
-  }}
-]
-
-Материал:
-{text[:11000]}
-"""
-    raw = generate_with_llm(prompt, api_key, provider, max_tokens=2200, temperature=0.35)
-    try:
-        raw = raw.replace("```json", "").replace("```", "").strip()
-        start = raw.find("[")
-        end = raw.rfind("]") + 1
-        if start >= 0 and end > start:
-            raw = raw[start:end]
-        return json.loads(raw)
-    except:
-        return [{"question": "Ошибка генерации теста", "options": ["Ок"], "correct": 0, "explanation": ""}]
-
-def generate_exam_questions(notes_texts: list, num: int, difficulty: str, api_key: str, provider: str) -> list:
-    combined = "\n\n---\n\n".join(notes_texts[:8])
-    prompt = f"""Составь экзамен из {num} вопросов. Сложность: {difficulty}.
-
-Формат — СТРОГО JSON:
-[
-  {{
-    "question": "Текст",
-    "options": ["A", "B", "C", "D"],
-    "correct": 0,
-    "explanation": "Объяснение"
-  }}
-]
-
-Материалы:
-{combined[:16000]}
-"""
-    raw = generate_with_llm(prompt, api_key, provider, max_tokens=2800, temperature=0.45)
-    try:
-        raw = raw.replace("```json", "").replace("```", "").strip()
-        start = raw.find("[")
-        end = raw.rfind("]") + 1
-        if start >= 0 and end > start:
-            raw = raw[start:end]
-        return json.loads(raw)
-    except:
-        return []
+def local_quiz(text: str, num: int = 6) -> list:
+    """Улучшенные вопросы без ИИ"""
+    sentences = re.split(r'(?<=[.!?])\s+', text)
+    sentences = [s.strip() for s in sentences if 45 < len(s.strip()) < 200]
+    
+    if len(sentences) < 3:
+        return [{
+            "question": "Мало текста для теста. Добавь больше материала.",
+            "options": ["Понятно"],
+            "correct": 0,
+            "explanation": ""
+        }]
+    
+    random.shuffle(sentences)
+    quiz = []
+    
+    for sent in sentences[:num]:
+        # Тип 1: Верно ли утверждение
+        quiz.append({
+            "question": f"Верно ли это утверждение?\n\n«{sent}»",
+            "options": ["Да, верно", "Нет, неверно", "Частично верно", "Затрудняюсь ответить"],
+            "correct": 0,
+            "explanation": "Утверждение взято из материала. Проверь по конспекту."
+        })
+    
+    # Добавляем вопросы с пропущенным словом (если получается)
+    words_quiz = []
+    for sent in sentences:
+        words = sent.split()
+        if 8 <= len(words) <= 18:
+            # Прячем важное слово (длиннее 5 букв)
+            candidates = [i for i, w in enumerate(words) if len(re.sub(r'[^\w]', '', w)) > 5]
+            if candidates:
+                idx = random.choice(candidates)
+                secret = re.sub(r'[^\w]', '', words[idx])
+                words[idx] = "______"
+                question_text = " ".join(words)
+                # Генерируем варианты
+                options = [secret]
+                # Простые отвлекающие
+                distractors = ["понятие", "процесс", "значение", "система", "явление", "метод", "результат"]
+                for d in distractors:
+                    if d.lower() != secret.lower() and len(options) < 4:
+                        options.append(d)
+                while len(options) < 4:
+                    options.append(f"вариант{len(options)}")
+                random.shuffle(options)
+                correct = options.index(secret)
+                
+                words_quiz.append({
+                    "question": f"Вставьте пропущенное слово:\n\n{question_text}",
+                    "options": options,
+                    "correct": correct,
+                    "explanation": f"Правильный ответ: {secret}"
+                })
+    
+    # Смешиваем
+    random.shuffle(words_quiz)
+    final = (quiz[:max(2, num//2)] + words_quiz[:num//2])[:num]
+    random.shuffle(final)
+    return final if final else quiz
 
 def extract_text_from_file(uploaded) -> str:
     name = uploaded.name.lower()
@@ -363,14 +365,16 @@ def extract_text_from_file(uploaded) -> str:
     return ""
 
 def get_grade(percent: int):
-    if percent >= 90:
-        return "5 (Отлично)", "grade-5"
-    elif percent >= 75:
-        return "4 (Хорошо)", "grade-4"
-    elif percent >= 60:
-        return "3 (Удовл.)", "grade-3"
-    else:
-        return "2 (Неуд.)", "grade-2"
+    if percent >= 90: return "5 (Отлично)", "grade-5"
+    if percent >= 75: return "4 (Хорошо)", "grade-4"
+    if percent >= 60: return "3 (Удовл.)", "grade-3"
+    return "2 (Неуд.)", "grade-2"
+
+def make_summary(text, length, api_key, provider):
+    return local_summary(text, length)
+
+def make_quiz(text, api_key, provider, num=6):
+    return local_quiz(text, num)
 
 # ====================== ИНТЕРФЕЙС ======================
 apply_theme(st.session_state.theme)
@@ -378,81 +382,59 @@ apply_theme(st.session_state.theme)
 st.markdown("""
 <div class="main-header">
     <h1>📚 Конспект + Тест</h1>
-    <p>Материал → конспект как ответ на билет → тест → статистика и экзамен</p>
+    <p>Бесплатно · Без ключей · Можно делиться результатами</p>
 </div>
 """, unsafe_allow_html=True)
 
+# ----- САЙДБАР -----
 with st.sidebar:
     st.markdown("### ⚙️ Настройки")
     
-    theme = st.radio("Тема", ["Светлая", "Тёмная"],
-                     index=0 if st.session_state.theme == "Светлая" else 1, horizontal=True)
+    theme = st.radio("Тема", ["Тёмная", "Светлая"],
+                     index=0 if st.session_state.theme == "Тёмная" else 1, horizontal=True)
     if theme != st.session_state.theme:
         st.session_state.theme = theme
         st.rerun()
     
     st.session_state.length = st.select_slider(
-        "Длина конспекта",
-        options=["Короткий", "Средний", "Подробный"],
+        "Длина конспекта", ["Короткий", "Средний", "Подробный"],
         value=st.session_state.length
     )
     
     st.divider()
-    st.markdown("### 🤖 Нейросеть")
-    
-    provider = st.selectbox("Провайдер", list(PROVIDERS.keys()),
-                            index=list(PROVIDERS.keys()).index(st.session_state.provider) if st.session_state.provider in PROVIDERS else 0)
-    st.session_state.provider = provider
-    st.caption(PROVIDERS[provider]["help"])
-    
-    api_key = st.text_input("API-ключ", value=st.session_state.api_key, type="password", placeholder="gsk_... или sk-...")
-    st.session_state.api_key = api_key
+    st.markdown("### 👤 Как тебя зовут?")
+    st.caption("Имя будет видно, если поделишься результатом")
+    name = st.text_input("Имя", value=st.session_state.user_name, placeholder="Например: Алекс")
+    st.session_state.user_name = name.strip()
     
     st.divider()
-    st.markdown("### 🎵 Музыка для учёбы")
-    
-    music_choice = st.selectbox(
-        "Фоновая музыка",
-        [
-            "Выключено",
-            "Lo-fi для учёбы",
-            "Спокойный джаз",
-            "Природа / Дождь",
-            "Классика (фокус)"
-        ]
-    )
-    
-    music_embeds = {
-        "Lo-fi для учёбы": "https://www.youtube.com/embed/jfKfPfyJRdk?autoplay=0",
-        "Спокойный джаз": "https://www.youtube.com/embed/Dx5qFachd3A?autoplay=0",
-        "Природа / Дождь": "https://www.youtube.com/embed/mPZkdG2P2I4?autoplay=0",
-        "Классика (фокус)": "https://www.youtube.com/embed/jgpJXquGZbU?autoplay=0"
+    st.markdown("### 🎵 Музыка")
+    music = st.selectbox("Фон", ["Выключено", "Lo-fi", "Дождь", "Классика"])
+    music_map = {
+        "Lo-fi": "https://www.youtube.com/embed/jfKfPfyJRdk",
+        "Дождь": "https://www.youtube.com/embed/mPZkdG2P2I4",
+        "Классика": "https://www.youtube.com/embed/jgpJXquGZbU"
     }
-    
-    if music_choice != "Выключено":
-        st.markdown(f"""
-        <iframe width="100%" height="120" src="{music_embeds[music_choice]}" 
-        title="Music" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
-        allowfullscreen style="border-radius:10px; margin-top:8px;"></iframe>
-        """, unsafe_allow_html=True)
-        st.caption("Музыка играет в фоне. Можно свернуть.")
+    if music in music_map:
+        st.markdown(f'<iframe width="100%" height="110" src="{music_map[music]}" frameborder="0" style="border-radius:12px;"></iframe>', unsafe_allow_html=True)
     
     st.divider()
     st.markdown("### 📁 Категории")
     new_cat = st.text_input("Новая категория", placeholder="Химия...")
     if st.button("➕ Добавить", use_container_width=True) and new_cat.strip():
-        cat = new_cat.strip()
-        if cat not in st.session_state.data["categories"]:
-            st.session_state.data["categories"].append(cat)
+        if new_cat.strip() not in st.session_state.data["categories"]:
+            st.session_state.data["categories"].append(new_cat.strip())
             save_data(st.session_state.data)
             st.rerun()
-    
     for cat in st.session_state.data["categories"]:
         st.markdown(f"<span class='category-tag'>{cat}</span>", unsafe_allow_html=True)
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["📝 Новый", "📖 Конспекты", "🧪 Тесты", "📊 Статистика", "📅 Экзамен"])
+# ----- ВКЛАДКИ -----
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+    "📝 Новый", "📖 Конспекты", "🧪 Тесты", "🔍 Поиск", "🤝 Лента", "📅 Экзамен"
+])
 
-# ----- ВКЛАДКА 1 -----
+# ====================== 1. НОВЫЙ ======================
 with tab1:
     st.markdown("#### Новый материал")
     
@@ -460,7 +442,7 @@ with tab1:
     material_text = ""
     
     if input_method == "Текст":
-        material_text = st.text_area("Вставь текст", height=200, placeholder="Текст лекции...")
+        material_text = st.text_area("Вставь текст", height=200, placeholder="Текст лекции или параграфа...")
     else:
         uploaded = st.file_uploader("Файл", type=["pdf", "docx", "txt"])
         if uploaded:
@@ -468,8 +450,6 @@ with tab1:
                 material_text = extract_text_from_file(uploaded)
             if material_text:
                 st.success(f"Готово · {len(material_text):,} символов")
-                with st.expander("Предпросмотр"):
-                    st.text(material_text[:1800] + ("..." if len(material_text) > 1800 else ""))
     
     c1, c2 = st.columns(2)
     with c1:
@@ -480,13 +460,10 @@ with tab1:
     if st.button("🚀 Сделать конспект + тест", type="primary", use_container_width=True):
         if not material_text.strip():
             st.warning("Добавь материал")
-        elif not st.session_state.api_key:
-            st.warning("Введи API-ключ слева")
         else:
-            with st.spinner("Пишу конспект..."):
-                summary = make_summary(material_text, st.session_state.length, st.session_state.api_key, st.session_state.provider)
-            with st.spinner("Составляю тест..."):
-                quiz = make_quiz(material_text, st.session_state.api_key, st.session_state.provider)
+            with st.spinner("Делаю конспект и тест..."):
+                summary = make_summary(material_text, st.session_state.length, "", "Без ИИ")
+                quiz = make_quiz(material_text, "", "Без ИИ")
             
             note_id = hashlib.md5(f"{datetime.now()}{random.random()}".encode()).hexdigest()[:10]
             note = {
@@ -494,7 +471,6 @@ with tab1:
                 "title": title.strip() or f"Конспект {datetime.now().strftime('%d.%m.%Y %H:%M')}",
                 "category": category,
                 "summary": summary,
-                "source_preview": material_text[:400],
                 "created": datetime.now().isoformat(),
                 "length": st.session_state.length
             }
@@ -509,9 +485,7 @@ with tab1:
             st.session_state.data["quizzes"].insert(0, quiz_entry)
             save_data(st.session_state.data)
             
-            st.success("Сохранено!")
-            st.balloons()
-            
+            st.success("Готово!")
             st.markdown("---")
             st.markdown(f"### {note['title']}")
             st.markdown(f"<span class='category-tag'>{category}</span>", unsafe_allow_html=True)
@@ -524,280 +498,185 @@ with tab1:
                 ans = st.radio(f"q{i}", q["options"], key=f"n_{note_id}_{i}", label_visibility="collapsed")
                 answers[i] = q["options"].index(ans) if ans in q["options"] else -1
             
-            if st.button("Проверить и оценить", key=f"chk_n_{note_id}", use_container_width=True):
+            if st.button("Проверить и поделиться", key=f"chk_{note_id}", use_container_width=True):
                 correct = sum(1 for i, q in enumerate(quiz) if answers.get(i) == q["correct"])
                 total = len(quiz)
                 percent = round(correct / total * 100) if total else 0
                 grade, gclass = get_grade(percent)
                 
-                st.session_state.data.setdefault("test_results", []).append({
+                result = {
                     "date": datetime.now().isoformat(),
                     "title": note["title"],
                     "correct": correct,
                     "total": total,
                     "percent": percent,
-                    "grade": grade
-                })
+                    "grade": grade,
+                    "name": st.session_state.user_name or "Аноним"
+                }
+                st.session_state.data.setdefault("test_results", []).append(result)
+                st.session_state.data.setdefault("shared_results", []).insert(0, result)
+                # Оставляем только последние 30
+                st.session_state.data["shared_results"] = st.session_state.data["shared_results"][:30]
                 save_data(st.session_state.data)
                 
                 st.markdown(f"""
                 <div class="card" style="text-align:center;">
-                    <div style="font-size:2.2rem;font-weight:700;">{percent}%</div>
+                    <div style="font-size:2.3rem;font-weight:700;">{percent}%</div>
                     <div class="grade-box {gclass}">{grade}</div>
-                    <div style="margin-top:0.5rem;opacity:0.7;">{correct} из {total}</div>
+                    <div style="margin-top:0.5rem;opacity:0.8;">{correct} из {total}</div>
                 </div>
                 """, unsafe_allow_html=True)
-                
-                for i, q in enumerate(quiz):
-                    if answers.get(i) == q["correct"]:
-                        st.success(f"✅ {i+1}. Верно")
-                    else:
-                        st.error(f"❌ {i+1}. Правильно: **{q['options'][q['correct']]}**")
-                    if q.get("explanation"):
-                        st.caption(q["explanation"])
+                st.success("Результат добавлен в общую ленту!")
 
-# ----- ВКЛАДКА 2 -----
+# ====================== 2. КОНСПЕКТЫ ======================
 with tab2:
     st.markdown("#### Мои конспекты")
     if not st.session_state.data["notes"]:
-        st.info("Пока нет конспектов.")
+        st.info("Пока пусто.")
     else:
-        sc, fc = st.columns([2, 1])
-        with sc:
-            search = st.text_input("🔍 Поиск", placeholder="Поиск...", label_visibility="collapsed")
-        with fc:
-            fcat = st.selectbox("Категория", ["Все"] + st.session_state.data["categories"], label_visibility="collapsed")
-        
+        search = st.text_input("🔍 Поиск", placeholder="Поиск по конспектам...", label_visibility="collapsed")
         notes = st.session_state.data["notes"]
-        if fcat != "Все":
-            notes = [n for n in notes if n["category"] == fcat]
         if search.strip():
             q = search.lower()
             notes = [n for n in notes if q in n["title"].lower() or q in n.get("summary", "").lower()]
         
-        st.caption(f"Найдено: {len(notes)}")
-        
         for note in notes:
             with st.expander(f"📄 {note['title']} · {note['category']} · {note['created'][:10]}"):
-                st.markdown(f"<span class='category-tag'>{note['category']}</span> · {note.get('length','Средний')}", unsafe_allow_html=True)
+                st.markdown(f"<span class='category-tag'>{note['category']}</span>", unsafe_allow_html=True)
                 st.markdown(note["summary"])
-                c1, c2 = st.columns(2)
-                with c1:
-                    if st.button("🗑️ Удалить", key=f"d_{note['id']}", use_container_width=True):
-                        st.session_state.data["notes"] = [n for n in st.session_state.data["notes"] if n["id"] != note["id"]]
-                        st.session_state.data["quizzes"] = [q for q in st.session_state.data["quizzes"] if q["id"] != note["id"]]
-                        save_data(st.session_state.data)
-                        st.rerun()
-                with c2:
-                    cats = st.session_state.data["categories"]
-                    idx = cats.index(note["category"]) if note["category"] in cats else 0
-                    new_c = st.selectbox("Переместить", cats, index=idx, key=f"m_{note['id']}")
-                    if new_c != note["category"]:
-                        note["category"] = new_c
-                        for qz in st.session_state.data["quizzes"]:
-                            if qz["id"] == note["id"]:
-                                qz["category"] = new_c
-                        save_data(st.session_state.data)
-                        st.rerun()
+                if st.button("🗑️ Удалить", key=f"d_{note['id']}"):
+                    st.session_state.data["notes"] = [n for n in st.session_state.data["notes"] if n["id"] != note["id"]]
+                    st.session_state.data["quizzes"] = [q for q in st.session_state.data["quizzes"] if q["id"] != note["id"]]
+                    save_data(st.session_state.data)
+                    st.rerun()
 
-# ----- ВКЛАДКА 3 -----
+# ====================== 3. ТЕСТЫ ======================
 with tab3:
     st.markdown("#### Все тесты")
     if not st.session_state.data["quizzes"]:
         st.info("Тестов пока нет.")
     else:
         for quiz in st.session_state.data["quizzes"]:
-            with st.expander(f"🧪 {quiz['title']} · {len(quiz['questions'])} вопр."):
+            with st.expander(f"🧪 {quiz['title']} · {len(quiz['questions'])} вопросов"):
                 user_ans = {}
                 for i, q in enumerate(quiz["questions"]):
                     st.markdown(f"**{i+1}. {q['question']}**")
                     ans = st.radio(" ", q["options"], key=f"t_{quiz['id']}_{i}", label_visibility="collapsed")
                     user_ans[i] = q["options"].index(ans) if ans in q["options"] else -1
                 
-                if st.button("Проверить и оценить", key=f"ct_{quiz['id']}", use_container_width=True):
+                if st.button("Проверить", key=f"ct_{quiz['id']}", use_container_width=True):
                     correct = sum(1 for i, q in enumerate(quiz["questions"]) if user_ans.get(i) == q["correct"])
-                    total = len(quiz["questions"])
-                    percent = round(correct / total * 100) if total else 0
+                    percent = round(correct / len(quiz["questions"]) * 100)
                     grade, gclass = get_grade(percent)
-                    
-                    st.session_state.data.setdefault("test_results", []).append({
-                        "date": datetime.now().isoformat(),
-                        "title": quiz["title"],
-                        "correct": correct,
-                        "total": total,
-                        "percent": percent,
-                        "grade": grade
-                    })
-                    save_data(st.session_state.data)
-                    
-                    st.markdown(f"""
-                    <div class="card" style="text-align:center;">
-                        <div style="font-size:2rem;font-weight:700;">{percent}%</div>
-                        <div class="grade-box {gclass}">{grade}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
+                    st.markdown(f'<div class="grade-box {gclass}">{percent}% · {grade}</div>', unsafe_allow_html=True)
 
-# ----- ВКЛАДКА 4 -----
+# ====================== 4. ПОИСК ======================
 with tab4:
-    st.markdown("#### 📊 Статистика")
+    st.markdown("#### 🔍 Найти материалы")
+    st.caption("Видеоуроки, объяснения и статьи — без ИИ")
     
-    notes = st.session_state.data["notes"]
-    quizzes = st.session_state.data["quizzes"]
-    results = st.session_state.data.get("test_results", [])
-    exams = st.session_state.data.get("exam_results", [])
+    topic = st.text_input("Тема", placeholder="Например: Клеточная теория, Теорема Виета...")
     
-    col1, col2, col3, col4 = st.columns(4)
-    with col1:
+    if topic.strip():
+        q = quote_plus(topic.strip())
+        st.markdown("##### Видео")
         st.markdown(f"""
-        <div class="metric-card">
-            <div class="metric-label">Конспектов</div>
-            <div class="metric-value">{len(notes)}</div>
-        </div>
+        <a class="search-link" href="https://www.youtube.com/results?search_query={q}+урок" target="_blank">▶ YouTube — уроки</a>
+        <a class="search-link" href="https://www.youtube.com/results?search_query={q}+объяснение" target="_blank">▶ YouTube — объяснение</a>
+        <a class="search-link" href="https://www.youtube.com/results?search_query={q}+лекция" target="_blank">▶ YouTube — лекции</a>
         """, unsafe_allow_html=True)
-    with col2:
+        
+        st.markdown("##### Статьи")
         st.markdown(f"""
-        <div class="metric-card">
-            <div class="metric-label">Тестов</div>
-            <div class="metric-value">{len(quizzes)}</div>
-        </div>
+        <a class="search-link" href="https://www.google.com/search?q={q}" target="_blank">🔍 Google</a>
+        <a class="search-link" href="https://ru.wikipedia.org/w/index.php?search={q}" target="_blank">📖 Википедия</a>
+        <a class="search-link" href="https://www.google.com/search?q={q}+конспект" target="_blank">📝 Готовые конспекты</a>
         """, unsafe_allow_html=True)
-    with col3:
-        avg = round(sum(r["percent"] for r in results) / len(results)) if results else 0
-        st.markdown(f"""
-        <div class="metric-card">
-            <div class="metric-label">Средний балл</div>
-            <div class="metric-value">{avg}%</div>
-        </div>
-        """, unsafe_allow_html=True)
-    with col4:
-        st.markdown(f"""
-        <div class="metric-card">
-            <div class="metric-label">Экзаменов</div>
-            <div class="metric-value">{len(exams)}</div>
-        </div>
-        """, unsafe_allow_html=True)
+
+# ====================== 5. ЛЕНТА (делиться результатами) ======================
+with tab5:
+    st.markdown("#### 🤝 Лента результатов")
+    st.caption("Здесь видно результаты тех, кто нажал «Поделиться». Можно поддерживать друг друга.")
     
-    st.markdown("")
+    shared = st.session_state.data.get("shared_results", [])
     
-    if notes:
-        st.markdown("##### По категориям")
-        cat_count = {}
-        for n in notes:
-            cat_count[n["category"]] = cat_count.get(n["category"], 0) + 1
-        for cat, cnt in sorted(cat_count.items(), key=lambda x: -x[1]):
-            st.progress(cnt / max(len(notes), 1), text=f"{cat}: {cnt}")
-    
-    if results:
-        st.markdown("##### Последние результаты")
-        for r in reversed(results[-8:]):
-            grade, gclass = get_grade(r["percent"])
+    if not shared:
+        st.info("Пока никто не поделился результатами. Пройди тест и нажми «Проверить и поделиться».")
+    else:
+        for r in shared[:20]:
+            name = r.get("name") or "Аноним"
             st.markdown(f"""
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:0.7rem 0;border-bottom:1px solid #e5e7eb;">
-                <div>
-                    <strong>{r['title'][:45]}</strong><br>
-                    <small style="opacity:0.6;">{r['date'][:10]}</small>
+            <div class="share-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <div>
+                        <strong>{name}</strong> · {r.get('title', '')[:40]}<br>
+                        <small style="opacity:0.7;">{r.get('date','')[:16].replace('T',' ')}</small>
+                    </div>
+                    <div class="grade-box {get_grade(r.get('percent',0))[1]}">{r.get('percent',0)}%</div>
                 </div>
-                <div class="grade-box {gclass}" style="font-size:0.9rem;">{r['percent']}% · {grade}</div>
             </div>
             """, unsafe_allow_html=True)
 
-# ----- ВКЛАДКА 5 -----
-with tab5:
+# ====================== 6. ЭКЗАМЕН ======================
+with tab6:
     st.markdown("#### 📅 Месячный экзамен")
-    
     today = date.today()
     current_month = today.strftime("%Y-%m")
-    month_notes = [n for n in st.session_state.data["notes"] if n["created"].startswith(current_month)]
     month_quizzes = [q for q in st.session_state.data["quizzes"] if q["created"].startswith(current_month)]
-    total_q = sum(len(q["questions"]) for q in month_quizzes)
     
-    st.info(f"**{today.strftime('%B %Y')}** · Конспектов: {len(month_notes)} · Вопросов: {total_q}")
+    st.info(f"Тестов за {today.strftime('%B')}: {len(month_quizzes)}")
     
-    if not month_notes:
-        st.warning("За этот месяц пока нет материалов.")
-    else:
-        c1, c2 = st.columns(2)
-        with c1:
-            mode = st.selectbox("Режим", ["Случайные из старых тестов", "Новые вопросы от нейросети"])
-        with c2:
-            difficulty = st.selectbox("Сложность", ["Лёгкая", "Средняя", "Сложная", "Смешанная"], index=3)
+    if month_quizzes:
+        all_qs = []
+        for qz in month_quizzes:
+            for q in qz["questions"]:
+                all_qs.append(q)
         
-        max_q = 20 if "Новые" in mode else min(25, total_q) if total_q else 10
-        num = st.slider("Количество вопросов", 5, max_q, min(10, max_q))
+        num = st.slider("Вопросов", 5, min(15, len(all_qs)), min(8, len(all_qs)))
         
-        if st.button("🎓 Начать экзамен", type="primary", use_container_width=True):
-            if "Новые" in mode and not st.session_state.api_key:
-                st.error("Нужен API-ключ")
-            else:
-                with st.spinner("Готовлю экзамен..."):
-                    if "Новые" in mode:
-                        texts = [n["summary"] for n in month_notes]
-                        exam_qs = generate_exam_questions(texts, num, difficulty, st.session_state.api_key, st.session_state.provider)
-                    else:
-                        all_qs = []
-                        for qz in month_quizzes:
-                            for q in qz["questions"]:
-                                all_qs.append({**q, "from": qz["title"]})
-                        exam_qs = random.sample(all_qs, min(num, len(all_qs))) if all_qs else []
-                
-                if exam_qs:
-                    st.session_state.exam_questions = exam_qs
-                    st.session_state.exam_started = True
-                    st.rerun()
+        if st.button("🎓 Начать", type="primary", use_container_width=True):
+            st.session_state.exam_questions = random.sample(all_qs, min(num, len(all_qs)))
+            st.session_state.exam_started = True
+            st.rerun()
     
     if st.session_state.get("exam_started") and st.session_state.get("exam_questions"):
-        st.markdown("---")
         st.markdown("### Экзамен")
         exam_ans = {}
         for i, q in enumerate(st.session_state.exam_questions):
             st.markdown(f"**{i+1}. {q['question']}**")
-            if q.get("from"):
-                st.caption(f"Из: {q['from']}")
             ans = st.radio(" ", q["options"], key=f"e_{i}", label_visibility="collapsed")
             exam_ans[i] = q["options"].index(ans) if ans in q["options"] else -1
         
-        if st.button("Сдать экзамен", type="primary", use_container_width=True):
+        if st.button("Сдать", type="primary", use_container_width=True):
             correct = sum(1 for i, q in enumerate(st.session_state.exam_questions) if exam_ans.get(i) == q["correct"])
             total = len(st.session_state.exam_questions)
-            percent = round(correct / total * 100) if total else 0
+            percent = round(correct / total * 100)
             grade, gclass = get_grade(percent)
             
-            st.session_state.data["exam_results"].append({
+            result = {
                 "date": datetime.now().isoformat(),
+                "title": "Месячный экзамен",
                 "correct": correct,
                 "total": total,
                 "percent": percent,
-                "grade": grade
-            })
+                "grade": grade,
+                "name": st.session_state.user_name or "Аноним"
+            }
+            st.session_state.data.setdefault("exam_results", []).append(result)
+            st.session_state.data.setdefault("shared_results", []).insert(0, result)
             save_data(st.session_state.data)
             
-            st.balloons()
             st.markdown(f"""
             <div class="card" style="text-align:center;">
-                <div style="font-size:2.4rem;font-weight:700;">{percent}%</div>
+                <div style="font-size:2.3rem;font-weight:700;">{percent}%</div>
                 <div class="grade-box {gclass}">{grade}</div>
-                <div style="margin-top:0.4rem;">{correct} из {total}</div>
             </div>
             """, unsafe_allow_html=True)
             
-            for i, q in enumerate(st.session_state.exam_questions):
-                if exam_ans.get(i) == q["correct"]:
-                    st.success(f"✅ {i+1}")
-                else:
-                    st.error(f"❌ {i+1}. Правильно: **{q['options'][q['correct']]}**")
-                if q.get("explanation"):
-                    st.caption(q["explanation"])
-            
-            if st.button("Закрыть", use_container_width=True):
+            if st.button("Закрыть"):
                 st.session_state.exam_started = False
                 st.session_state.exam_questions = []
                 st.rerun()
-    
-    if st.session_state.data.get("exam_results"):
-        st.markdown("---")
-        st.markdown("#### История экзаменов")
-        for r in reversed(st.session_state.data["exam_results"][-6:]):
-            st.markdown(f"- **{r['date'][:10]}** → {r['percent']}% · {r.get('grade', '')}")
 
 st.markdown("---")
-st.caption("На телефоне открой меню ☰ слева. Рекомендуется провайдер Groq — он бесплатный.")
+st.caption("Полностью бесплатно · Без ключей · Зелёная тема")
